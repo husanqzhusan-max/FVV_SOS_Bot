@@ -1,0 +1,1963 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<title>FVV Dispetcher Paneli</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  :root {
+    --navy: #0a1f44;
+    --navy-dark: #061431;
+    --navy-light: #14315e;
+    --gold: #d4af17;
+    --gold-light: #f0d868;
+    --red: #c8102e;
+    --sand: #f7f3ec;
+    --slate: #64748b;
+    --green: #2e7d5b;
+    --amber: #d9a02c;
+    --white: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", Arial, sans-serif;
+    background: var(--sand);
+    color: var(--navy);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 55%, var(--navy-light) 100%);
+    color: white;
+    padding: 10px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.35);
+    position: relative;
+    z-index: 10;
+    border-bottom: 2px solid var(--gold);
+  }
+  header::after {
+    content: "";
+    position: absolute; left: 0; right: 0; bottom: -2px; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--gold-light), transparent);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand img {
+    height: 44px; width: 44px; border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(212,175,23,0.5);
+    background: white;
+    object-fit: cover;
+  }
+  .brand-text h1 {
+    font-size: 17px; margin: 0; font-weight: 700; letter-spacing: 0.3px;
+  }
+  .brand-text span {
+    font-size: 11px; color: var(--gold-light); letter-spacing: 1.5px; text-transform: uppercase;
+  }
+  header .status-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: #4caf50; margin-right: 6px;
+    box-shadow: 0 0 6px #4caf50;
+  }
+  .toolbar {
+    display: flex; align-items: center; gap: 14px;
+  }
+  .toolbar button {
+    font-size: 13px; padding: 9px 16px; border-radius: 8px; border: none;
+    cursor: pointer; font-weight: 600; transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .toolbar button:hover { transform: translateY(-1px); }
+  #add-hydrant-btn {
+    background: linear-gradient(135deg, var(--gold) 0%, #b8901a 100%);
+    color: var(--navy-dark);
+    box-shadow: 0 2px 8px rgba(212,175,23,0.4);
+  }
+  #add-hydrant-btn.active {
+    background: linear-gradient(135deg, #2e7d5b 0%, #1f5940 100%);
+    color: white;
+  }
+  #control-center-btn {
+    background: rgba(255,255,255,0.1);
+    color: white;
+    border: 1px solid rgba(255,255,255,0.2);
+    position: relative;
+  }
+  #control-center-btn:hover { background: rgba(255,255,255,0.18); }
+  #control-center-count {
+    background: var(--red); color: white; border-radius: 10px;
+    padding: 1px 7px; font-size: 11px; margin-left: 6px; font-weight: 800;
+  }
+  #logout-btn {
+    background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2);
+    font-size: 16px; padding: 9px 13px;
+  }
+  #logout-btn:hover { background: var(--red); border-color: var(--red); }
+
+  /* ===== BOSHQARUV MARKAZI ===== */
+  #control-center-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(6,20,49,0.55);
+    z-index: 2500; align-items: flex-start; justify-content: center;
+    backdrop-filter: blur(2px); padding-top: 84px;
+  }
+  #control-center-panel {
+    width: 92%; max-width: 560px;
+    background: var(--sand); border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    overflow: hidden;
+  }
+  .cc-header {
+    background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 100%);
+    color: white; padding: 16px 20px; display: flex; justify-content: space-between;
+    align-items: center; border-bottom: 2px solid var(--gold);
+  }
+  .cc-header h2 { margin: 0; font-size: 16px; }
+  .cc-header .close-btn { color: white; font-size: 18px; cursor: pointer; }
+  .cc-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    padding: 20px;
+  }
+  .cc-card {
+    background: white; border-radius: 12px; padding: 18px 10px;
+    text-align: center; cursor: pointer; position: relative;
+    box-shadow: 0 1px 4px rgba(10,31,68,0.08);
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .cc-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(10,31,68,0.15); }
+  .cc-icon { font-size: 28px; margin-bottom: 8px; }
+  .cc-label { font-size: 12px; font-weight: 700; color: var(--navy); }
+  .cc-badge {
+    position: absolute; top: 6px; right: 6px; background: var(--red); color: white;
+    border-radius: 10px; padding: 1px 7px; font-size: 10px; font-weight: 800;
+  }
+  #pending-btn {
+    background: linear-gradient(135deg, var(--red) 0%, #8f0c20 100%);
+    color: white;
+    position: relative;
+  }
+  #pending-btn .count {
+    background: white; color: var(--red); border-radius: 10px;
+    padding: 1px 7px; font-size: 11px; margin-left: 6px; font-weight: 800;
+  }
+  #pending-panel {
+    position: absolute; top: 70px; right: 16px; width: 360px; max-height: 70vh;
+    background: white; border-radius: 10px; box-shadow: 0 6px 24px rgba(10,31,68,0.3);
+    padding: 14px; z-index: 1001; display: none; overflow-y: auto;
+    border-top: 3px solid var(--red);
+  }
+  #pending-panel h3 { margin: 0 0 10px 0; font-size: 14px; color: var(--navy); }
+  #pending-panel .close-btn {
+    position: absolute; top: 8px; right: 10px; cursor: pointer; color: var(--slate);
+    font-weight: 700;
+  }
+  .pending-card {
+    border: 1px solid #eee; border-radius: 8px; padding: 10px; margin-bottom: 10px;
+    background: #fffdf7;
+  }
+  .pending-card .p-name { font-weight: 700; font-size: 13px; color: var(--navy); }
+  .pending-card .p-meta { font-size: 11.5px; color: var(--slate); margin: 4px 0; line-height: 1.5; }
+  .pending-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .pending-actions button {
+    flex: 1; font-size: 11.5px; padding: 6px 0; border-radius: 6px; border: none;
+    cursor: pointer; font-weight: 700;
+  }
+  .btn-confirm { background: var(--green); color: white; }
+  .btn-reject { background: #e2e2e2; color: #444; }
+  #xodim-pending-btn {
+    background: linear-gradient(135deg, var(--navy-light) 0%, var(--navy-dark) 100%);
+    color: white; position: relative;
+  }
+  #xodim-pending-btn .count {
+    background: white; color: var(--navy); border-radius: 10px;
+    padding: 1px 7px; font-size: 11px; margin-left: 6px; font-weight: 800;
+  }
+  #xodim-pending-panel {
+    position: absolute; top: 70px; right: 16px; width: 340px; max-height: 70vh;
+    background: white; border-radius: 10px; box-shadow: 0 6px 24px rgba(10,31,68,0.3);
+    padding: 14px; z-index: 1002; display: none; overflow-y: auto;
+    border-top: 3px solid var(--navy-light);
+  }
+  #xodim-pending-panel h3 { margin: 0 0 10px 0; font-size: 14px; color: var(--navy); }
+  #xodim-pending-panel .close-btn {
+    position: absolute; top: 8px; right: 10px; cursor: pointer; color: var(--slate);
+    font-weight: 700;
+  }
+  #assign-panel {
+    position: absolute; top: 70px; right: 16px; width: 320px; max-height: 70vh;
+    background: white; border-radius: 10px; box-shadow: 0 6px 24px rgba(10,31,68,0.3);
+    padding: 14px; z-index: 1003; display: none; overflow-y: auto;
+    border-top: 3px solid var(--navy-light);
+  }
+  #assign-panel h3 { margin: 0 0 10px 0; font-size: 14px; color: var(--navy); }
+  #assign-panel .close-btn {
+    position: absolute; top: 8px; right: 10px; cursor: pointer; color: var(--slate);
+    font-weight: 700;
+  }
+  .driver-row {
+    padding: 10px; border: 1px solid #eee; border-radius: 8px; margin-bottom: 8px;
+    cursor: pointer; transition: background 0.12s;
+  }
+  .driver-row:hover { background: #f4ede4; }
+  .driver-row .d-name { font-weight: 700; font-size: 13px; color: var(--navy); }
+  .driver-row .d-plate { font-size: 12px; color: var(--slate); }
+
+  /* ===== MASHINALAR MODAL ===== */
+  #vehicles-modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(6,20,49,0.55);
+    z-index: 2000; align-items: center; justify-content: center;
+    backdrop-filter: blur(2px);
+  }
+  #vehicles-modal {
+    width: 92%; max-width: 640px; max-height: 86vh; overflow-y: auto;
+    background: var(--sand); border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+  }
+  .vm-header {
+    background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 100%);
+    color: white; padding: 18px 22px; display: flex; justify-content: space-between;
+    align-items: center; border-radius: 16px 16px 0 0; border-bottom: 2px solid var(--gold);
+    position: sticky; top: 0; z-index: 1;
+  }
+  .vm-header h2 { margin: 0; font-size: 17px; }
+  .vm-header .close-btn { position: static; color: white; font-size: 18px; }
+  .vm-body { padding: 20px 22px 26px 22px; }
+  .vm-form {
+    background: white; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(10,31,68,0.08);
+  }
+  .vm-form h4 { margin: 0 0 12px 0; font-size: 13px; color: var(--navy); }
+  .vm-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .vm-form-grid input, .vm-form-grid select {
+    padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 13px;
+    font-family: inherit;
+  }
+  .vm-add-btn {
+    width: 100%; padding: 11px; border: none; border-radius: 8px; cursor: pointer;
+    background: linear-gradient(135deg, var(--gold) 0%, #b8901a 100%);
+    color: var(--navy-dark); font-weight: 700; font-size: 13.5px;
+    transition: transform 0.12s;
+  }
+  .vm-add-btn:active { transform: scale(0.98); }
+  #vm-form-msg { font-size: 12px; margin-top: 8px; min-height: 14px; }
+  #vm-form-msg.success { color: var(--green); }
+  #vm-form-msg.error { color: var(--red); }
+
+  .vehicle-card {
+    background: white; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;
+    box-shadow: 0 1px 4px rgba(10,31,68,0.08);
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .vehicle-info .v-plate { font-weight: 800; font-size: 14px; color: var(--navy); }
+  .vehicle-info .v-fio { font-size: 12.5px; color: var(--navy); margin-top: 2px; }
+  .vehicle-info .v-meta { font-size: 11px; color: var(--slate); margin-top: 3px; }
+  .vehicle-badges { display: flex; gap: 6px; margin-top: 6px; }
+  .v-badge {
+    font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 8px;
+    text-transform: uppercase; letter-spacing: 0.3px;
+  }
+  .v-badge.linked { background: #dff3e8; color: var(--green); }
+  .v-badge.unlinked { background: #fdeeee; color: var(--red); }
+  .v-badge.bosh { background: #eef3fb; color: var(--navy-light); }
+  .v-badge.band { background: #fdf3dc; color: var(--amber); }
+  .vehicle-actions { display: flex; flex-direction: column; gap: 6px; }
+  .vehicle-actions button {
+    font-size: 11px; padding: 6px 10px; border-radius: 6px; border: 1px solid #ddd;
+    background: white; cursor: pointer; white-space: nowrap;
+  }
+  .vehicle-actions button.copy-link { color: var(--navy-light); border-color: var(--navy-light); }
+  .vehicle-actions button.delete-v { color: var(--red); border-color: #f3c3c3; }
+
+  #disasters-panel {
+    position: absolute; top: 70px; right: 16px; width: 310px; max-height: 75vh;
+    background: white; border-radius: 10px; box-shadow: 0 6px 24px rgba(10,31,68,0.3);
+    padding: 16px; z-index: 1001; display: none; overflow-y: auto;
+    border-top: 3px solid var(--red);
+  }
+  #disasters-panel h3 { margin: 0 0 12px 0; font-size: 14px; color: var(--navy); }
+  #disasters-panel .close-btn {
+    position: absolute; top: 8px; right: 10px; cursor: pointer; color: var(--slate);
+    font-weight: 700;
+  }
+  .layer-toggle {
+    display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--navy);
+    padding: 8px 0; border-bottom: 1px solid #f0f0f0; cursor: pointer;
+  }
+  .layer-toggle:last-of-type { border-bottom: none; }
+  .layer-toggle input { width: 16px; height: 16px; cursor: pointer; flex-shrink: 0; }
+  .layer-sub { color: var(--slate); font-size: 10.5px; }
+  #disasters-status { font-size: 11px; color: var(--slate); margin-top: 8px; min-height: 14px; }
+  .disaster-item {
+    font-size: 11.5px; color: var(--navy); padding: 6px 8px; margin-top: 4px;
+    background: #f7f3ec; border-radius: 6px; cursor: pointer; transition: background 0.12s;
+  }
+  .disaster-item:hover { background: #efe6d0; }
+
+  /* ===== TOPSHIRIQLAR MODAL ===== */
+  #tasks-modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(6,20,49,0.55);
+    z-index: 2000; align-items: center; justify-content: center;
+    backdrop-filter: blur(2px);
+  }
+  #tasks-modal {
+    width: 92%; max-width: 720px; max-height: 88vh; overflow-y: auto;
+    background: var(--sand); border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+  }
+  .tm-tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tm-tab {
+    padding: 8px 14px; border: none; border-radius: 8px; background: white;
+    color: var(--navy); font-size: 12.5px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 1px 3px rgba(10,31,68,0.1);
+  }
+  .tm-tab.active { background: var(--navy); color: white; }
+  .vm-form textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px;
+    font-size: 13px; font-family: inherit; resize: vertical; margin-bottom: 10px;
+  }
+
+  .task-card {
+    background: white; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;
+    box-shadow: 0 1px 4px rgba(10,31,68,0.08);
+  }
+  .task-top { display: flex; justify-content: space-between; align-items: start; }
+  .task-mahalla { font-weight: 700; font-size: 13.5px; color: var(--navy); }
+  .task-tavsif { font-size: 12.5px; color: var(--navy); margin: 4px 0; }
+  .task-meta { font-size: 11px; color: var(--slate); }
+  .task-badge {
+    font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 8px;
+    text-transform: uppercase; white-space: nowrap;
+  }
+  .task-badge.kutilmoqda { background: #fdf3dc; color: var(--amber); }
+  .task-badge.bajarildi { background: #dff3e8; color: var(--green); }
+
+  .report-card {
+    background: white; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;
+    box-shadow: 0 1px 4px rgba(10,31,68,0.08); display: flex; gap: 12px;
+  }
+  .report-card.suspicious { border: 2px solid var(--red); background: #fff8f8; }
+  .report-photo {
+    width: 70px; height: 70px; border-radius: 8px; object-fit: cover; flex-shrink: 0;
+    cursor: pointer;
+  }
+  .report-info { flex: 1; min-width: 0; }
+  .report-xodim { font-weight: 700; font-size: 13px; color: var(--navy); }
+  .report-matn { font-size: 12px; color: var(--navy); margin: 3px 0; }
+  .report-meta { font-size: 10.5px; color: var(--slate); }
+  .suspicious-flag {
+    display: inline-block; background: var(--red); color: white; font-size: 10px;
+    font-weight: 800; padding: 3px 8px; border-radius: 6px; margin-top: 5px;
+  }
+
+  /* ===== OMMAVIY OGOHLANTIRISH MODAL (vehicles-modal bilan bir xil naqsh) ===== */
+  #broadcast-modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(6,20,49,0.55);
+    z-index: 2000; align-items: center; justify-content: center;
+    backdrop-filter: blur(2px);
+  }
+  #broadcast-modal {
+    width: 92%; max-width: 480px; max-height: 80vh; overflow-y: auto;
+    background: var(--sand); border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+  }
+  #broadcast-modal .vm-form-grid select {
+    padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 13px;
+    font-family: inherit; width: 100%;
+  }
+
+  /* ===== IoT SENSORLAR MODAL ===== */
+  #iot-modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(6,20,49,0.55);
+    z-index: 2000; align-items: center; justify-content: center;
+    backdrop-filter: blur(2px);
+  }
+  #iot-modal {
+    width: 92%; max-width: 620px; max-height: 88vh; overflow-y: auto;
+    background: var(--sand); border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+  }
+  .iot-device-card {
+    background: white; border-radius: 10px; padding: 12px 14px; margin-bottom: 8px;
+    box-shadow: 0 1px 4px rgba(10,31,68,0.08);
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .iot-device-info .i-manzil { font-weight: 700; font-size: 13px; color: var(--navy); }
+  .iot-device-info .i-meta { font-size: 11px; color: var(--slate); margin-top: 2px; }
+  .iot-device-actions { display: flex; gap: 6px; }
+  .iot-device-actions button {
+    font-size: 11px; padding: 6px 10px; border-radius: 6px; border: 1px solid #ddd;
+    background: white; cursor: pointer; white-space: nowrap;
+  }
+  .iot-device-actions button.test-signal { color: var(--red); border-color: var(--red); font-weight: 700; }
+  .iot-device-actions button.copy-token { color: var(--navy-light); border-color: var(--navy-light); }
+  .iot-signal-card {
+    background: #fff8f8; border: 1px solid #f3c3c3; border-radius: 8px;
+    padding: 10px 12px; margin-bottom: 6px; font-size: 12px;
+  }
+  #nearest-panel {
+    position: absolute; top: 70px; right: 16px; width: 300px;
+    background: white; border-radius: 10px; box-shadow: 0 6px 24px rgba(10,31,68,0.25);
+    padding: 14px; z-index: 1000; display: none;
+    border-top: 3px solid var(--gold);
+  }
+  #nearest-panel h3 { margin: 0 0 8px 0; font-size: 14px; color: var(--navy); }
+  #nearest-panel .close-btn {
+    position: absolute; top: 8px; right: 10px; cursor: pointer; color: var(--slate);
+    font-weight: 700;
+  }
+  .hydrant-row {
+    display: flex; justify-content: space-between; padding: 6px 0;
+    border-bottom: 1px solid #eee; font-size: 12.5px;
+  }
+  .hydrant-row:last-child { border-bottom: none; }
+  .hydrant-dist { color: var(--red); font-weight: 700; }
+  .layout { flex: 1; display: flex; overflow: hidden; }
+  #sidebar {
+    width: 380px;
+    background: white;
+    border-right: 1px solid #e3ddd0;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+  #map { flex: 1; }
+  .signal-card {
+    padding: 14px 16px;
+    border-bottom: 1px solid #eee;
+    cursor: pointer;
+    transition: background 0.15s, border-left 0.15s;
+    border-left: 3px solid transparent;
+  }
+  .signal-card:hover { background: #faf7f1; }
+  .signal-card.active { background: #f7f0dd; border-left: 3px solid var(--gold); }
+  .signal-top {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 6px;
+  }
+  .signal-id { font-weight: 700; font-size: 14px; color: var(--navy); }
+  .badge {
+    font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 10px;
+    color: white; text-transform: uppercase; letter-spacing: 0.4px;
+  }
+  .badge.yangi { background: var(--red); }
+  .badge.qabul { background: var(--amber); }
+  .badge.yolda { background: var(--navy-light); }
+  .badge.yakun { background: var(--green); }
+  .badge.bekor { background: var(--slate); }
+  .signal-phone { font-size: 13px; color: var(--slate); margin-bottom: 2px; }
+  .signal-address { font-size: 13px; margin-bottom: 6px; line-height: 1.4; }
+  .signal-time { font-size: 11px; color: var(--slate); margin-bottom: 8px; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .actions button {
+    font-size: 11px; padding: 6px 10px; border-radius: 7px; border: 1px solid #ddd;
+    background: white; cursor: pointer; color: var(--navy); font-weight: 600;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .actions button:hover { background: var(--navy); color: white; border-color: var(--navy); }
+  #empty-state {
+    padding: 40px 20px; text-align: center; color: var(--slate); font-size: 13px;
+  }
+  .leaflet-popup-content { font-size: 13px; line-height: 1.5; }
+  .leaflet-popup-content-wrapper { border-radius: 8px; }
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-thumb { background: #d8d0c0; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <img src="/assets/logo.jpg" alt="FVV" />
+    <div class="brand-text">
+      <h1>FVV Dispetcher Paneli</h1>
+      <span>Favqulodda Vaziyatlar Vazirligi</span>
+    </div>
+  </div>
+  <div class="toolbar">
+    <div><span class="status-dot"></span><span id="last-update">yuklanmoqda...</span></div>
+    <button id="add-hydrant-btn">💧 Gidrant qo'shish</button>
+    <button id="control-center-btn">☰ Boshqaruv<span class="count" id="control-center-count" style="display:none;">0</span></button>
+    <button id="logout-btn" onclick="doLogout()" title="Chiqish">🚪</button>
+  </div>
+</header>
+
+<!-- BOSHQARUV MARKAZI (barcha bo'limlar bitta joyda) -->
+<div id="control-center-overlay">
+  <div id="control-center-panel">
+    <div class="cc-header">
+      <h2>☰ Boshqaruv markazi</h2>
+      <span class="close-btn" onclick="closeControlCenter()">✕</span>
+    </div>
+    <div class="cc-grid">
+      <div class="cc-card" onclick="openFromControlCenter('disasters')">
+        <div class="cc-icon">🌍</div>
+        <div class="cc-label">Tabiiy ofatlar</div>
+      </div>
+      <div class="cc-card" onclick="openFromControlCenter('iot')">
+        <div class="cc-icon">🏢</div>
+        <div class="cc-label">Bino sensorlari</div>
+      </div>
+      <div class="cc-card" onclick="openFromControlCenter('broadcast')">
+        <div class="cc-icon">📢</div>
+        <div class="cc-label">Ogohlantirish</div>
+      </div>
+      <div class="cc-card" onclick="openFromControlCenter('tasks')">
+        <div class="cc-icon">📋</div>
+        <div class="cc-label">Topshiriqlar</div>
+      </div>
+      <div class="cc-card" onclick="openFromControlCenter('vehicles')">
+        <div class="cc-icon">🚒</div>
+        <div class="cc-label">Mashinalar</div>
+      </div>
+      <div class="cc-card" onclick="openFromControlCenter('xodim-pending')">
+        <div class="cc-icon">👷</div>
+        <div class="cc-label">Xodimlar</div>
+        <span class="cc-badge" id="cc-badge-xodim" style="display:none;">0</span>
+      </div>
+      <div class="cc-card" onclick="openFromControlCenter('pending')">
+        <div class="cc-icon">🕓</div>
+        <div class="cc-label">Tasdiqlash</div>
+        <span class="cc-badge" id="cc-badge-pending" style="display:none;">0</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+  <div id="sidebar">
+    <div id="signal-list"></div>
+    <div id="empty-state" style="display:none;">Hozircha signal yo'q.</div>
+  </div>
+  <div style="position:relative; flex:1;">
+    <div id="map" style="height:100%;"></div>
+    <div id="nearest-panel">
+      <span class="close-btn" onclick="closeNearestPanel()">✕</span>
+      <h3 id="nearest-title">Yaqin suv manbalari</h3>
+      <div id="nearest-list"></div>
+    </div>
+    <div id="pending-panel">
+      <span class="close-btn" onclick="closePendingPanel()">✕</span>
+      <h3>Tasdiqlash kutayotgan manbalar</h3>
+      <div id="pending-list"></div>
+    </div>
+    <div id="xodim-pending-panel">
+      <span class="close-btn" onclick="closeXodimPanel()">✕</span>
+      <h3>Ro'yxatdan o'tish so'rovlari</h3>
+      <div id="xodim-pending-list"></div>
+    </div>
+    <div id="assign-panel">
+      <span class="close-btn" onclick="closeAssignPanel()">✕</span>
+      <h3>🚒 Mashina biriktirish</h3>
+      <div id="assign-list"></div>
+    </div>
+    <div id="disasters-panel">
+      <span class="close-btn" onclick="closeDisastersPanel()">✕</span>
+      <h3>🌍 Tabiiy ofatlar qatlamlari</h3>
+      <label class="layer-toggle">
+        <input type="checkbox" id="layer-fire" onchange="toggleLayer('fire')">
+        🔥 Dala/o'rmon yong'inlari <span class="layer-sub">(sun'iy yo'ldosh, NASA FIRMS)</span>
+      </label>
+      <label class="layer-toggle">
+        <input type="checkbox" id="layer-quake" onchange="toggleLayer('quake')">
+        🌍 Zilzilalar <span class="layer-sub">(USGS, so'nggi 30 kun)</span>
+      </label>
+      <label class="layer-toggle">
+        <input type="checkbox" id="layer-sel" onchange="toggleLayer('sel')">
+        🌊 Sel / suv toshqini <span class="layer-sub">(xodim xabarlari)</span>
+      </label>
+      <div id="disasters-status"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MASHINALAR MODAL -->
+<div id="vehicles-modal-overlay">
+  <div id="vehicles-modal">
+    <div class="vm-header">
+      <h2>🚒 Mashinalar va haydovchilar</h2>
+      <span class="close-btn" onclick="closeVehiclesModal()">✕</span>
+    </div>
+
+    <div class="vm-body">
+      <div class="vm-form">
+        <h4>+ Yangi mashina qo'shish</h4>
+        <div class="vm-form-grid">
+          <input type="text" id="vf-mashina" placeholder="Davlat raqami (01 A 123 BB)">
+          <input type="text" id="vf-fio" placeholder="Haydovchi F.I.Sh">
+          <input type="text" id="vf-phone" placeholder="Telefon (+998...)">
+          <select id="vf-tuman"><option value="">Hudud tanlang...</option></select>
+        </div>
+        <button class="vm-add-btn" onclick="submitNewVehicle()">➕ Qo'shish</button>
+        <div id="vm-form-msg"></div>
+      </div>
+
+      <h4 style="margin-top:22px;">Ro'yxat</h4>
+      <div id="vm-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TOPSHIRIQLAR / NAZORAT MODAL -->
+<div id="tasks-modal-overlay">
+  <div id="tasks-modal">
+    <div class="vm-header">
+      <h2>📋 Topshiriqlar va nazorat</h2>
+      <span class="close-btn" onclick="closeTasksModal()">✕</span>
+    </div>
+
+    <div class="vm-body">
+      <div class="tm-tabs">
+        <button class="tm-tab active" onclick="switchTasksTab('new')" id="tab-btn-new">+ Yangi topshiriq</button>
+        <button class="tm-tab" onclick="switchTasksTab('list')" id="tab-btn-list">📋 Topshiriqlar ro'yxati</button>
+        <button class="tm-tab" onclick="switchTasksTab('reports')" id="tab-btn-reports">📸 Hisobotlar</button>
+        <button class="tm-tab" onclick="switchTasksTab('tracking')" id="tab-btn-tracking">📍 Kuzatuv</button>
+      </div>
+
+      <div id="tab-new" class="tm-tab-content">
+        <div class="vm-form">
+          <h4>Yangi topshiriq berish</h4>
+          <div class="vm-form-grid">
+            <select id="tf-xodim"><option value="">Xodimni tanlang...</option></select>
+            <input type="text" id="tf-mahalla" placeholder="Mahalla nomi">
+          </div>
+          <textarea id="tf-tavsif" placeholder="Topshiriq tavsifi (masalan: honadonma-honadon targ'ibot ishlari)" rows="3"></textarea>
+          <div class="vm-form-grid" style="margin-top:10px;">
+            <input type="date" id="tf-muddat">
+          </div>
+          <button class="vm-add-btn" onclick="submitNewTask()">➕ Topshiriq berish</button>
+          <div id="tf-msg"></div>
+        </div>
+      </div>
+
+      <div id="tab-list" class="tm-tab-content" style="display:none;">
+        <div id="tasks-list"></div>
+      </div>
+
+      <div id="tab-reports" class="tm-tab-content" style="display:none;">
+        <div id="reports-list"></div>
+      </div>
+
+      <div id="tab-tracking" class="tm-tab-content" style="display:none;">
+        <div class="vm-form-grid" style="margin-bottom:12px;">
+          <select id="track-xodim"><option value="">Xodimni tanlang...</option></select>
+          <input type="date" id="track-date">
+        </div>
+        <button class="vm-add-btn" onclick="loadTrackingPath()">🔍 Yo'lni ko'rsatish</button>
+        <div id="tracking-status"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- OMMAVIY OGOHLANTIRISH MODAL -->
+<div id="broadcast-modal-overlay">
+  <div id="broadcast-modal">
+    <div class="vm-header">
+      <h2>📢 Ommaviy ogohlantirish</h2>
+      <span class="close-btn" onclick="closeBroadcastModal()">✕</span>
+    </div>
+    <div class="vm-body">
+      <div class="vm-form">
+        <h4>Xabar yuborish</h4>
+        <div class="vm-form-grid" style="grid-template-columns: 1fr;">
+          <select id="bc-tuman"><option value="hammasi">🌐 Barcha foydalanuvchilar</option></select>
+        </div>
+        <textarea id="bc-matn" placeholder="Xabar matni (masalan: 'Diqqat! Sel xavfi bor, ehtiyot bo'ling.')" rows="4" style="margin-top:10px;"></textarea>
+        <button class="vm-add-btn" style="background:linear-gradient(135deg, var(--red) 0%, #8f0c20 100%); color:white;" onclick="submitBroadcast()">📢 Yuborish</button>
+        <div id="bc-msg"></div>
+      </div>
+      <div id="bc-stats" style="margin-top:14px; font-size:12px; color:var(--slate);"></div>
+    </div>
+  </div>
+</div>
+
+<!-- IoT SENSORLAR MODAL -->
+<div id="iot-modal-overlay">
+  <div id="iot-modal">
+    <div class="vm-header">
+      <h2>🏢 Ko'p qavatli uy sensorlari</h2>
+      <span class="close-btn" onclick="closeIotModal()">✕</span>
+    </div>
+    <div class="vm-body">
+      <div class="vm-form">
+        <h4>+ Yangi sensor ro'yxatga olish</h4>
+        <div class="vm-form-grid">
+          <input type="text" id="iot-manzil" placeholder="Bino manzili" style="grid-column: span 2;">
+          <input type="text" id="iot-padyezd" placeholder="Padyezd (masalan: 2)">
+          <input type="text" id="iot-qavat" placeholder="Qavat (masalan: 5)">
+        </div>
+        <button class="vm-add-btn" onclick="submitNewIotDevice()">➕ Ro'yxatga olish</button>
+        <div id="iot-form-msg"></div>
+      </div>
+      <h4 style="margin-top:22px;">Ro'yxatga olingan sensorlar</h4>
+      <div id="iot-devices-list"></div>
+      <h4 style="margin-top:22px;">So'nggi sensor signallari</h4>
+      <div id="iot-signals-list"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const API_BASE = "";
+const POLL_INTERVAL_MS = 8000;
+
+const STATUS_META = {
+  "yangi":          { label: "Yangi",           cls: "yangi", color: "#c8102e" },
+  "qabul qilindi":  { label: "Qabul qilindi",   cls: "qabul", color: "#d9a02c" },
+  "yo'lda":         { label: "Yo'lda",          cls: "yolda", color: "#14315e" },
+  "yakunlandi":     { label: "Yakunlandi",      cls: "yakun", color: "#2e7d5b" },
+  "bekor qilindi":  { label: "Bekor qilindi",   cls: "bekor", color: "#64748b" },
+};
+
+// Surxondaryo viloyati chegarasi (taxminiy) — xarita shu hududdan tashqariga
+// chiqmasligi, qo'shni davlat/viloyatlar bekorga ko'rinmasligi uchun.
+const SURXONDARYO_BOUNDS = [
+  [36.9, 65.7],  // janubi-g'arbiy chekka
+  [38.7, 68.8],  // shimoli-sharqiy chekka
+];
+
+const map = L.map("map", {
+  maxBounds: SURXONDARYO_BOUNDS,
+  maxBoundsViscosity: 1.0,  // chegaradan "sirg'anib" chiqib ketishga yo'l qo'ymaydi
+  minZoom: 9,               // undan ko'proq uzoqlashtirib bo'lmaydi (butun mamlakat ko'rinmasin)
+}).setView([37.2242, 67.2783], 11);
+
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution: "&copy; OpenStreetMap contributors",
+  maxZoom: 19,
+  minZoom: 9,
+}).addTo(map);
+
+// Boshlanishda butun viloyatni ko'rsatamiz (Termiz shahriga emas, hammasiga)
+map.fitBounds(SURXONDARYO_BOUNDS);
+
+let markers = {};       // signal_id -> L.Marker
+let hydrantMarkers = {}; // hydrant_id -> L.Marker
+let nearestLines = [];   // vaqtinchalik chiziqlar (signal -> gidrant)
+let selectedId = null;
+let addHydrantMode = false;
+
+const HYDRANT_ICONS = {
+  gidrant: "🚰", hovuz: "💧", kanal: "💧", daryo: "🌊", boshqa: "💧",
+};
+
+function statusMeta(status) {
+  return STATUS_META[status] || { label: status, cls: "yangi", color: "#8c1d18" };
+}
+
+function formatTime(iso) {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleString("uz-UZ", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+  } catch (e) {
+    return iso;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// GIDRANTLAR
+// ---------------------------------------------------------------------------
+
+async function fetchHydrants() {
+  try {
+    const res = await fetch(`${API_BASE}/api/hydrants`);
+    const data = await res.json();
+    renderHydrants(data);
+  } catch (e) {
+    console.error("Gidrantlarni yuklashda xatolik:", e);
+  }
+}
+
+function renderHydrants(hydrants) {
+  Object.values(hydrantMarkers).forEach(m => map.removeLayer(m));
+  hydrantMarkers = {};
+
+  hydrants.forEach(h => {
+    const isBroken = h.holat === "buzilgan";
+    const icon = L.divIcon({
+      className: "",
+      html: `<div style="background:${isBroken ? '#999' : '#2e7d5b'};width:22px;height:22px;border-radius:50%;
+              display:flex;align-items:center;justify-content:center;font-size:12px;
+              border:2px solid white;box-shadow:0 0 4px rgba(0,0,0,0.4);opacity:${isBroken ? 0.6 : 1};">
+              ${HYDRANT_ICONS[h.tur] || "💧"}</div>`,
+      iconSize: [22, 22],
+    });
+    const marker = L.marker([h.latitude, h.longitude], { icon }).addTo(map);
+    marker.bindPopup(`
+      <b>${h.name || "(nomsiz)"}</b><br>
+      Turi: ${h.tur}<br>
+      Holati: <b style="color:${isBroken ? '#999' : '#2e7d5b'}">${h.holat}</b><br>
+      <button onclick="toggleHydrantStatus(${h.id}, '${isBroken ? 'ishlaydi' : 'buzilgan'}')">
+        ${isBroken ? "Ishlaydi deb belgilash" : "Buzilgan deb belgilash"}
+      </button>
+      <button onclick="deleteHydrant(${h.id})">O'chirish</button>
+    `);
+    hydrantMarkers[h.id] = marker;
+  });
+}
+
+async function toggleHydrantStatus(id, newStatus) {
+  await fetch(`${API_BASE}/api/hydrants/${id}/status`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ holat: newStatus }),
+  });
+  fetchHydrants();
+}
+
+async function deleteHydrant(id) {
+  if (!confirm("Bu gidrant/suv manbaini o'chirishga ishonchingiz komilmi?")) return;
+  await fetch(`${API_BASE}/api/hydrants/${id}`, { method: "DELETE" });
+  fetchHydrants();
+}
+
+document.getElementById("add-hydrant-btn").addEventListener("click", () => {
+  addHydrantMode = !addHydrantMode;
+  const btn = document.getElementById("add-hydrant-btn");
+  btn.classList.toggle("active", addHydrantMode);
+  btn.textContent = addHydrantMode ? "📍 Xaritada bosing..." : "💧 Gidrant qo'shish";
+  map.getContainer().style.cursor = addHydrantMode ? "crosshair" : "";
+});
+
+map.on("click", async (e) => {
+  if (!addHydrantMode) return;
+
+  const name = prompt("Nomi (masalan: 'Markaziy bozor gidranti'):", "");
+  if (name === null) { // bekor qilindi
+    return;
+  }
+  const tur = prompt("Turi — gidrant / hovuz / kanal / daryo / boshqa:", "gidrant") || "gidrant";
+
+  await fetch(`${API_BASE}/api/hydrants`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name, tur, latitude: e.latlng.lat, longitude: e.latlng.lng,
+    }),
+  });
+
+  addHydrantMode = false;
+  const btn = document.getElementById("add-hydrant-btn");
+  btn.classList.remove("active");
+  btn.textContent = "💧 Gidrant qo'shish";
+  map.getContainer().style.cursor = "";
+
+  fetchHydrants();
+});
+
+// ---------------------------------------------------------------------------
+// ENG YAQIN SUV MANBALARINI KO'RSATISH
+// ---------------------------------------------------------------------------
+
+async function showNearestHydrants(signal) {
+  clearNearestLines();
+
+  try {
+    const res = await fetch(`${API_BASE}/api/hydrants/nearest?lat=${signal.latitude}&lon=${signal.longitude}&limit=5`);
+    const nearest = await res.json();
+
+    const panel = document.getElementById("nearest-panel");
+    const list = document.getElementById("nearest-list");
+    document.getElementById("nearest-title").textContent = `№${signal.id} uchun yaqin suv manbalari`;
+
+    if (!nearest.length) {
+      list.innerHTML = `<div style="color:#5c6b73;font-size:12.5px;">Ishlaydigan suv manbai topilmadi. Avval "💧 Gidrant qo'shish" orqali xaritaga manbalarni qo'shing.</div>`;
+    } else {
+      list.innerHTML = nearest.map(h => `
+        <div class="hydrant-row">
+          <span>${HYDRANT_ICONS[h.tur] || "💧"} ${h.name || "(nomsiz)"}</span>
+          <span class="hydrant-dist">${h.distance_km} km</span>
+        </div>
+      `).join("");
+
+      // xaritada signal -> gidrant chiziqlarini chizamiz
+      nearest.forEach(h => {
+        const line = L.polyline(
+          [[signal.latitude, signal.longitude], [h.latitude, h.longitude]],
+          { color: "#c8102e", weight: 2, dashArray: "6 6", opacity: 0.8 }
+        ).addTo(map);
+        nearestLines.push(line);
+      });
+    }
+
+    panel.style.display = "block";
+  } catch (e) {
+    console.error("Yaqin gidrantlarni topishda xatolik:", e);
+  }
+}
+
+function clearNearestLines() {
+  nearestLines.forEach(l => map.removeLayer(l));
+  nearestLines = [];
+}
+
+function closeNearestPanel() {
+  document.getElementById("nearest-panel").style.display = "none";
+  clearNearestLines();
+}
+
+// ---------------------------------------------------------------------------
+// TASDIQLASH KUTAYOTGAN GIDRANTLAR (inspektor yuborganlar)
+// ---------------------------------------------------------------------------
+
+async function fetchPendingHydrants() {
+  try {
+    const res = await fetch(`${API_BASE}/api/hydrants/pending`);
+    const data = await res.json();
+    updateCcBadge("cc-badge-pending", data.length);
+    renderPendingList(data);
+    return data;
+  } catch (e) {
+    console.error("Kutayotganlarni yuklashda xatolik:", e);
+    return [];
+  }
+}
+
+function renderPendingList(items) {
+  const list = document.getElementById("pending-list");
+  if (!items.length) {
+    list.innerHTML = `<div style="color:#64748b;font-size:12.5px;">Tasdiqlash kutayotgan yozuv yo'q.</div>`;
+    return;
+  }
+  list.innerHTML = items.map(h => {
+    const hudud = [h.viloyat, h.tuman, h.mahalla].filter(Boolean).join(", ") || "hudud ko'rsatilmagan";
+    return `
+      <div class="pending-card">
+        <div class="p-name">${HYDRANT_ICONS[h.tur] || "💧"} ${h.name || "(nomsiz)"}</div>
+        <div class="p-meta">📍 ${hudud}</div>
+        <div class="p-meta">👤 ${h.submitted_by_name || "noma'lum"} &nbsp;•&nbsp; 🕒 ${formatTime(h.created_at)}</div>
+        <div class="pending-actions">
+          <button class="btn-confirm" onclick="confirmHydrant(${h.id})">✓ Tasdiqlash</button>
+          <button class="btn-reject" onclick="rejectHydrant(${h.id})">✕ Rad etish</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function confirmHydrant(id) {
+  await fetch(`${API_BASE}/api/hydrants/${id}/confirm`, { method: "POST" });
+  fetchPendingHydrants();
+  fetchHydrants();
+}
+
+async function rejectHydrant(id) {
+  await fetch(`${API_BASE}/api/hydrants/${id}/reject`, { method: "POST" });
+  fetchPendingHydrants();
+}
+
+function closePendingPanel() {
+  document.getElementById("pending-panel").style.display = "none";
+}
+
+async function openPendingPanel() {
+  const panel = document.getElementById("pending-panel");
+  if (panel.style.display === "block") {
+    panel.style.display = "none";
+  } else {
+    await fetchPendingHydrants();
+    panel.style.display = "block";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// XODIMLAR — ro'yxatdan o'tish so'rovlarini tasdiqlash
+// ---------------------------------------------------------------------------
+
+async function fetchPendingXodimlar() {
+  try {
+    const res = await fetch(`${API_BASE}/api/xodimlar/pending`);
+    const data = await res.json();
+    updateCcBadge("cc-badge-xodim", data.length);
+    renderXodimPendingList(data);
+    return data;
+  } catch (e) {
+    console.error("Xodimlarni yuklashda xatolik:", e);
+    return [];
+  }
+}
+
+function renderXodimPendingList(items) {
+  const list = document.getElementById("xodim-pending-list");
+  if (!items.length) {
+    list.innerHTML = `<div style="color:#64748b;font-size:12.5px;">Yangi so'rov yo'q.</div>`;
+    return;
+  }
+  list.innerHTML = items.map(x => `
+    <div class="pending-card">
+      <div class="p-name">👷 ${x.fio}</div>
+      <div class="p-meta">💼 ${x.lavozim || "lavozim ko'rsatilmagan"}</div>
+      <div class="p-meta">🆔 Telegram ID: ${x.telegram_id} &nbsp;•&nbsp; 🕒 ${formatTime(x.created_at)}</div>
+      <div class="pending-actions">
+        <button class="btn-confirm" onclick="confirmXodim(${x.id})">✓ Tasdiqlash</button>
+        <button class="btn-reject" onclick="rejectXodim(${x.id})">✕ Rad etish</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+async function confirmXodim(id) {
+  await fetch(`${API_BASE}/api/xodimlar/${id}/confirm`, { method: "POST" });
+  fetchPendingXodimlar();
+}
+
+async function rejectXodim(id) {
+  await fetch(`${API_BASE}/api/xodimlar/${id}/reject`, { method: "POST" });
+  fetchPendingXodimlar();
+}
+
+function closeXodimPanel() {
+  document.getElementById("xodim-pending-panel").style.display = "none";
+}
+
+async function openXodimPendingPanel() {
+  const panel = document.getElementById("xodim-pending-panel");
+  if (panel.style.display === "block") {
+    panel.style.display = "none";
+  } else {
+    await fetchPendingXodimlar();
+    panel.style.display = "block";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// MASHINA (HAYDOVCHI) BIRIKTIRISH — 4-BOSQICH
+// ---------------------------------------------------------------------------
+
+let pendingAssignSignalId = null;
+let driverMarkers = {};
+
+async function showAssignDriver(signalId) {
+  pendingAssignSignalId = signalId;
+  const panel = document.getElementById("assign-panel");
+  const list = document.getElementById("assign-list");
+
+  try {
+    const res = await fetch(`${API_BASE}/api/drivers/available`);
+    const drivers = await res.json();
+
+    if (!drivers.length) {
+      list.innerHTML = `<div style="color:#64748b;font-size:12.5px;">Hozircha bo'sh haydovchi yo'q.</div>`;
+    } else {
+      list.innerHTML = drivers.map(d => `
+        <div class="driver-row" onclick="assignDriverToSignal(${d.id})">
+          <div class="d-name">🚒 ${d.fio}</div>
+          <div class="d-plate">${d.mashina_raqami}</div>
+        </div>
+      `).join("");
+    }
+    panel.style.display = "block";
+  } catch (e) {
+    console.error("Haydovchilarni yuklashda xatolik:", e);
+  }
+}
+
+async function assignDriverToSignal(driverId) {
+  if (!pendingAssignSignalId) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/signals/${pendingAssignSignalId}/assign_driver`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ driver_id: driverId }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      alert("Xatolik: " + (err.detail || "noma'lum"));
+      return;
+    }
+    closeAssignPanel();
+    fetchSignals();
+    fetchDrivers();
+  } catch (e) {
+    alert("Biriktirishda xatolik: " + e);
+  }
+}
+
+function closeAssignPanel() {
+  document.getElementById("assign-panel").style.display = "none";
+  pendingAssignSignalId = null;
+}
+
+async function fetchDrivers() {
+  try {
+    const res = await fetch(`${API_BASE}/api/drivers`);
+    const drivers = await res.json();
+    renderDriverMarkers(drivers);
+  } catch (e) {
+    console.error("Haydovchilarni yuklashda xatolik:", e);
+  }
+}
+
+function renderDriverMarkers(drivers) {
+  Object.values(driverMarkers).forEach(m => map.removeLayer(m));
+  driverMarkers = {};
+
+  drivers.forEach(d => {
+    if (d.latitude == null || d.longitude == null) return;
+    const icon = L.divIcon({
+      className: "",
+      html: `<div style="background:#14315e;width:26px;height:26px;border-radius:50%;
+              display:flex;align-items:center;justify-content:center;font-size:14px;
+              border:2px solid white;box-shadow:0 0 6px rgba(0,0,0,0.5);">🚒</div>`,
+      iconSize: [26, 26],
+    });
+    const marker = L.marker([d.latitude, d.longitude], { icon }).addTo(map);
+    marker.bindPopup(`<b>🚒 ${d.fio}</b><br>${d.mashina_raqami}<br>Holat: ${d.holat}`);
+    driverMarkers[d.id] = marker;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// MASHINALAR MODALI — yaratish, ro'yxat, havola nusxalash, o'chirish
+// ---------------------------------------------------------------------------
+
+async function openVehiclesModal() {
+  document.getElementById("vehicles-modal-overlay").style.display = "flex";
+  await populateTumanDropdown();
+  await refreshVehiclesList();
+}
+
+function closeVehiclesModal() {
+  document.getElementById("vehicles-modal-overlay").style.display = "none";
+  document.getElementById("vm-form-msg").textContent = "";
+  document.getElementById("vm-form-msg").className = "";
+}
+
+// (vehicles-btn ilgari shu yerda bog'langan edi — endi Boshqaruv markazidan chaqiriladi)
+document.getElementById("vehicles-modal-overlay").addEventListener("click", (e) => {
+  if (e.target.id === "vehicles-modal-overlay") closeVehiclesModal();
+});
+
+let tumanlarCache = null;
+
+async function populateTumanDropdown() {
+  const select = document.getElementById("vf-tuman");
+  if (tumanlarCache) return; // faqat bir marta yuklaymiz
+  try {
+    const res = await fetch(`${API_BASE}/api/tumanlar`);
+    tumanlarCache = await res.json();
+    tumanlarCache.forEach(t => {
+      const opt = document.createElement("option");
+      opt.value = t; opt.textContent = t;
+      select.appendChild(opt);
+    });
+  } catch (e) {
+    console.error("Tumanlarni yuklashda xatolik:", e);
+  }
+}
+
+async function refreshVehiclesList() {
+  const listEl = document.getElementById("vm-list");
+  try {
+    const res = await fetch(`${API_BASE}/api/drivers`);
+    const vehicles = await res.json();
+
+    if (!vehicles.length) {
+      listEl.innerHTML = `<div style="color:#64748b;font-size:12.5px;text-align:center;padding:20px;">Hozircha mashina qo'shilmagan.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = vehicles.map(v => {
+      const linked = !!v.telegram_id;
+      const trackLink = `${window.location.origin}/driver-track.html?token=${v.tracking_token}`;
+      return `
+        <div class="vehicle-card">
+          <div class="vehicle-info">
+            <div class="v-plate">🚒 ${v.mashina_raqami}</div>
+            <div class="v-fio">${v.fio}</div>
+            <div class="v-meta">${v.tuman || "hudud ko'rsatilmagan"} • ${v.phone}</div>
+            <div class="vehicle-badges">
+              <span class="v-badge ${linked ? 'linked' : 'unlinked'}">${linked ? '✓ Botga ulangan' : '⏳ Ulanmagan'}</span>
+              <span class="v-badge ${v.holat}">${v.holat === 'bosh' ? "Bo'sh" : 'Band'}</span>
+            </div>
+          </div>
+          <div class="vehicle-actions">
+            <button class="copy-link" onclick="copyTrackLink('${trackLink}')">🔗 Havola</button>
+            <button class="delete-v" onclick="deleteVehicle(${v.id})">🗑 O'chirish</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  } catch (e) {
+    console.error("Mashinalarni yuklashda xatolik:", e);
+  }
+}
+
+async function submitNewVehicle() {
+  const mashina = document.getElementById("vf-mashina").value.trim();
+  const fio = document.getElementById("vf-fio").value.trim();
+  const phone = document.getElementById("vf-phone").value.trim();
+  const tuman = document.getElementById("vf-tuman").value;
+  const msgEl = document.getElementById("vm-form-msg");
+
+  if (!mashina || !fio || !phone) {
+    msgEl.textContent = "Davlat raqami, F.I.Sh va telefon to'ldirilishi shart.";
+    msgEl.className = "error";
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/api/drivers`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mashina_raqami: mashina, fio, phone, tuman: tuman || null }),
+    });
+    if (!res.ok) throw new Error("server xatosi");
+
+    document.getElementById("vf-mashina").value = "";
+    document.getElementById("vf-fio").value = "";
+    document.getElementById("vf-phone").value = "";
+    document.getElementById("vf-tuman").value = "";
+
+    msgEl.textContent = "✅ Mashina qo'shildi!";
+    msgEl.className = "success";
+    setTimeout(() => { msgEl.textContent = ""; msgEl.className = ""; }, 2500);
+
+    refreshVehiclesList();
+    fetchDrivers();
+  } catch (e) {
+    msgEl.textContent = "Xatolik yuz berdi, qayta urinib ko'ring.";
+    msgEl.className = "error";
+  }
+}
+
+function copyTrackLink(link) {
+  navigator.clipboard.writeText(link).then(() => {
+    alert("Havola nusxalandi!\n\n" + link + "\n\nBu havolani haydovchiga (SMS/boshqa messenjer orqali) yuboring — Telegram ishlamasa ham shu orqali jonli joylashuvini ulasha oladi.");
+  }).catch(() => {
+    prompt("Havolani qo'lda nusxalang:", link);
+  });
+}
+
+async function deleteVehicle(id) {
+  if (!confirm("Bu mashinani o'chirishga ishonchingiz komilmi?")) return;
+  await fetch(`${API_BASE}/api/drivers/${id}`, { method: "DELETE" });
+  refreshVehiclesList();
+  fetchDrivers();
+}
+
+// ---------------------------------------------------------------------------
+// TOPSHIRIQLAR / NAZORAT MODALI
+// ---------------------------------------------------------------------------
+
+let xodimlarCache = null;
+let taskPathLayer = null;
+let taskPathMarkers = [];
+
+// (tasks-btn ilgari shu yerda bog'langan edi — endi Boshqaruv markazidan chaqiriladi)
+document.getElementById("tasks-modal-overlay").addEventListener("click", (e) => {
+  if (e.target.id === "tasks-modal-overlay") closeTasksModal();
+});
+
+async function openTasksModal() {
+  document.getElementById("tasks-modal-overlay").style.display = "flex";
+  await populateXodimDropdowns();
+  switchTasksTab("new");
+}
+
+function closeTasksModal() {
+  document.getElementById("tasks-modal-overlay").style.display = "none";
+}
+
+function switchTasksTab(tab) {
+  ["new", "list", "reports", "tracking"].forEach(t => {
+    document.getElementById(`tab-${t}`).style.display = t === tab ? "block" : "none";
+    document.getElementById(`tab-btn-${t}`).classList.toggle("active", t === tab);
+  });
+  if (tab === "list") refreshTasksList();
+  if (tab === "reports") refreshReportsList();
+}
+
+async function populateXodimDropdowns() {
+  if (xodimlarCache) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/xodimlar`);
+    xodimlarCache = await res.json();
+    const selects = [document.getElementById("tf-xodim"), document.getElementById("track-xodim")];
+    selects.forEach(select => {
+      xodimlarCache.forEach(x => {
+        const opt = document.createElement("option");
+        opt.value = x.id; opt.textContent = x.fio;
+        select.appendChild(opt);
+      });
+    });
+  } catch (e) {
+    console.error("Xodimlarni yuklashda xatolik:", e);
+  }
+}
+
+async function submitNewTask() {
+  const xodimId = document.getElementById("tf-xodim").value;
+  const mahalla = document.getElementById("tf-mahalla").value.trim();
+  const tavsif = document.getElementById("tf-tavsif").value.trim();
+  const muddat = document.getElementById("tf-muddat").value;
+  const msgEl = document.getElementById("tf-msg");
+
+  if (!xodimId || !tavsif) {
+    msgEl.textContent = "Xodim va topshiriq tavsifi to'ldirilishi shart.";
+    msgEl.className = "error";
+    return;
+  }
+
+  try {
+    await fetch(`${API_BASE}/api/topshiriqlar`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ xodim_id: parseInt(xodimId), mahalla, tavsif, muddat: muddat || null }),
+    });
+    document.getElementById("tf-mahalla").value = "";
+    document.getElementById("tf-tavsif").value = "";
+    document.getElementById("tf-muddat").value = "";
+    msgEl.textContent = "✅ Topshiriq berildi!";
+    msgEl.className = "success";
+    setTimeout(() => { msgEl.textContent = ""; msgEl.className = ""; }, 2500);
+  } catch (e) {
+    msgEl.textContent = "Xatolik yuz berdi.";
+    msgEl.className = "error";
+  }
+}
+
+async function refreshTasksList() {
+  const listEl = document.getElementById("tasks-list");
+  try {
+    const res = await fetch(`${API_BASE}/api/topshiriqlar`);
+    const tasks = await res.json();
+    if (!tasks.length) {
+      listEl.innerHTML = `<div style="color:#64748b;font-size:12.5px;text-align:center;padding:20px;">Hozircha topshiriq yo'q.</div>`;
+      return;
+    }
+    listEl.innerHTML = tasks.map(t => `
+      <div class="task-card">
+        <div class="task-top">
+          <div>
+            <div class="task-mahalla">📍 ${t.mahalla || "hudud ko'rsatilmagan"}</div>
+            <div class="task-tavsif">${t.tavsif}</div>
+            <div class="task-meta">👤 ${t.xodim_fio || "noma'lum"} ${t.muddat ? "• 🗓 " + t.muddat : ""}</div>
+          </div>
+          <span class="task-badge ${t.holat === 'bajarildi' ? 'bajarildi' : 'kutilmoqda'}">${t.holat === 'bajarildi' ? 'Bajarildi' : 'Kutilmoqda'}</span>
+        </div>
+      </div>
+    `).join("");
+  } catch (e) {
+    console.error("Topshiriqlarni yuklashda xatolik:", e);
+  }
+}
+
+async function refreshReportsList() {
+  const listEl = document.getElementById("reports-list");
+  try {
+    const res = await fetch(`${API_BASE}/api/hisobotlar`);
+    const reports = await res.json();
+    if (!reports.length) {
+      listEl.innerHTML = `<div style="color:#64748b;font-size:12.5px;text-align:center;padding:20px;">Hozircha hisobot yo'q.</div>`;
+      return;
+    }
+    listEl.innerHTML = reports.map(r => `
+      <div class="report-card ${r.shubhali ? 'suspicious' : ''}">
+        <div class="report-info">
+          <div class="report-xodim">👤 ${r.xodim_fio || "noma'lum"}</div>
+          <div class="report-meta">📍 ${r.topshiriq_mahalla || "-"} • 🕒 ${formatTime(r.submitted_at)}</div>
+          <div class="report-matn">${r.matn || ""}</div>
+          ${r.shubhali ? `<div class="suspicious-flag">⚠️ ${r.shubha_sababi || "Shubhali"}</div>` : ""}
+        </div>
+      </div>
+    `).join("");
+  } catch (e) {
+    console.error("Hisobotlarni yuklashda xatolik:", e);
+  }
+}
+
+async function loadTrackingPath() {
+  const xodimId = document.getElementById("track-xodim").value;
+  const date = document.getElementById("track-date").value;
+  const statusEl = document.getElementById("tracking-status");
+
+  if (!xodimId) {
+    statusEl.textContent = "Avval xodimni tanlang.";
+    return;
+  }
+
+  const xodim = xodimlarCache.find(x => x.id == xodimId);
+  if (!xodim) return;
+
+  statusEl.textContent = "Yuklanmoqda...";
+
+  try {
+    const url = `${API_BASE}/api/location-history/${xodim.telegram_id}` + (date ? `?date=${date}` : "");
+    const res = await fetch(url);
+    const points = await res.json();
+
+    const summaryUrl = `${API_BASE}/api/tracking-summary/${xodim.telegram_id}` + (date ? `?date=${date}` : "");
+    const summaryRes = await fetch(summaryUrl);
+    const summary = await summaryRes.json();
+
+    // Eski chiziq/markerlarni tozalaymiz
+    if (taskPathLayer) { map.removeLayer(taskPathLayer); taskPathLayer = null; }
+    taskPathMarkers.forEach(m => map.removeLayer(m));
+    taskPathMarkers = [];
+
+    if (!points.length) {
+      statusEl.textContent = "Bu kun uchun joylashuv tarixi topilmadi.";
+      return;
+    }
+
+    const latlngs = points.map(p => [p.latitude, p.longitude]);
+    taskPathLayer = L.polyline(latlngs, { color: "#14315e", weight: 3, opacity: 0.8 }).addTo(map);
+
+    const startIcon = L.divIcon({ className: "", html: `<div style="background:#2e7d5b;width:16px;height:16px;border-radius:50%;border:2px solid white;"></div>`, iconSize: [16,16] });
+    const endIcon = L.divIcon({ className: "", html: `<div style="background:#c8102e;width:16px;height:16px;border-radius:50%;border:2px solid white;"></div>`, iconSize: [16,16] });
+
+    taskPathMarkers.push(L.marker(latlngs[0], { icon: startIcon }).addTo(map).bindPopup(`Boshlanish: ${formatTime(points[0].recorded_at)}`));
+    taskPathMarkers.push(L.marker(latlngs[latlngs.length-1], { icon: endIcon }).addTo(map).bindPopup(`Oxirgi: ${formatTime(points[points.length-1].recorded_at)}`));
+
+    map.fitBounds(taskPathLayer.getBounds(), { padding: [40, 40] });
+
+    // Kuzatuv davomiyligi xulosasi
+    const soat = (summary.jami_daqiqa / 60).toFixed(1);
+    const sessiyaMatni = summary.sessiyalar.map(s =>
+      `${formatTime(s.boshlanish)}–${formatTime(s.tugash)} (${s.daqiqa} daq)`
+    ).join(", ");
+    statusEl.innerHTML = `
+      <b>${points.length} ta nuqta</b> • Jami faol kuzatuv: <b>${soat} soat</b><br>
+      Sessiyalar: ${sessiyaMatni || "-"}<br>
+      <span style="color:#64748b;">Xarita yangilandi — modal yopilib, xaritaga qarang.</span>
+    `;
+    closeTasksModal();
+  } catch (e) {
+    statusEl.textContent = "Yuklashda xatolik.";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// OMMAVIY OGOHLANTIRISH (3-taklif)
+// ---------------------------------------------------------------------------
+
+// (broadcast-btn ilgari shu yerda bog'langan edi — endi Boshqaruv markazidan chaqiriladi)
+document.getElementById("broadcast-modal-overlay").addEventListener("click", (e) => {
+  if (e.target.id === "broadcast-modal-overlay") closeBroadcastModal();
+});
+
+async function openBroadcastModal() {
+  document.getElementById("broadcast-modal-overlay").style.display = "flex";
+  const select = document.getElementById("bc-tuman");
+  if (select.children.length > 1) return; // faqat bir marta yuklaymiz
+
+  try {
+    const res = await fetch(`${API_BASE}/api/foydalanuvchilar/tumanlar`);
+    const counts = await res.json();
+    Object.entries(counts).forEach(([tuman, soni]) => {
+      const opt = document.createElement("option");
+      opt.value = tuman;
+      opt.textContent = `${tuman} (${soni} kishi)`;
+      select.appendChild(opt);
+    });
+  } catch (e) {
+    console.error("Tumanlar bo'yicha statistikani yuklashda xatolik:", e);
+  }
+}
+
+function closeBroadcastModal() {
+  document.getElementById("broadcast-modal-overlay").style.display = "none";
+}
+
+async function submitBroadcast() {
+  const tuman = document.getElementById("bc-tuman").value;
+  const matn = document.getElementById("bc-matn").value.trim();
+  const msgEl = document.getElementById("bc-msg");
+  const statsEl = document.getElementById("bc-stats");
+
+  if (!matn) {
+    msgEl.textContent = "Xabar matnini yozing.";
+    msgEl.className = "error";
+    return;
+  }
+
+  if (!confirm(`Haqiqatan ham "${tuman === 'hammasi' ? 'BARCHA' : tuman}" foydalanuvchilariga xabar yuborilsinmi?`)) {
+    return;
+  }
+
+  msgEl.textContent = "Yuborilmoqda...";
+  msgEl.className = "";
+
+  try {
+    const res = await fetch(`${API_BASE}/api/broadcast`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tuman, matn }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      msgEl.textContent = "Xatolik: " + (data.detail || "noma'lum");
+      msgEl.className = "error";
+      return;
+    }
+
+    msgEl.textContent = "✅ Yuborildi!";
+    msgEl.className = "success";
+    statsEl.innerHTML = `Jami: <b>${data.jami}</b> • Yuborildi: <b style="color:var(--green)">${data.yuborildi}</b> • Xato: <b style="color:var(--red)">${data.xato}</b>`;
+    document.getElementById("bc-matn").value = "";
+  } catch (e) {
+    msgEl.textContent = "Yuborishda xatolik yuz berdi.";
+    msgEl.className = "error";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// KO'P QAVATLI UY SENSORLARI (IoT)
+// ---------------------------------------------------------------------------
+
+let iotMarkers = [];
+
+// (iot-btn ilgari shu yerda bog'langan edi — endi Boshqaruv markazidan chaqiriladi)
+document.getElementById("iot-modal-overlay").addEventListener("click", (e) => {
+  if (e.target.id === "iot-modal-overlay") closeIotModal();
+});
+
+async function openIotModal() {
+  document.getElementById("iot-modal-overlay").style.display = "flex";
+  await refreshIotDevicesList();
+  await refreshIotSignalsList();
+}
+
+function closeIotModal() {
+  document.getElementById("iot-modal-overlay").style.display = "none";
+}
+
+async function submitNewIotDevice() {
+  const manzil = document.getElementById("iot-manzil").value.trim();
+  const padyezd = document.getElementById("iot-padyezd").value.trim();
+  const qavat = document.getElementById("iot-qavat").value.trim();
+  const msgEl = document.getElementById("iot-form-msg");
+
+  if (!manzil) {
+    msgEl.textContent = "Bino manzilini yozing.";
+    msgEl.className = "error";
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/api/iot-devices`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bino_manzili: manzil, padyezd, qavat }),
+    });
+    const data = await res.json();
+
+    document.getElementById("iot-manzil").value = "";
+    document.getElementById("iot-padyezd").value = "";
+    document.getElementById("iot-qavat").value = "";
+
+    msgEl.textContent = "✅ Ro'yxatga olindi! Token: " + data.token;
+    msgEl.className = "success";
+    refreshIotDevicesList();
+  } catch (e) {
+    msgEl.textContent = "Xatolik yuz berdi.";
+    msgEl.className = "error";
+  }
+}
+
+async function refreshIotDevicesList() {
+  const listEl = document.getElementById("iot-devices-list");
+  try {
+    const res = await fetch(`${API_BASE}/api/iot-devices`);
+    const devices = await res.json();
+
+    if (!devices.length) {
+      listEl.innerHTML = `<div style="color:#64748b;font-size:12.5px;text-align:center;padding:16px;">Hozircha sensor ro'yxatga olinmagan.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = devices.map(d => `
+      <div class="iot-device-card">
+        <div class="iot-device-info">
+          <div class="i-manzil">🏢 ${d.bino_manzili}</div>
+          <div class="i-meta">Padyezd: ${d.padyezd || "-"} • Qavat: ${d.qavat || "-"} • ${d.last_ping_at ? "Oxirgi aloqa: " + formatTime(d.last_ping_at) : "Hali signal kelmagan"}</div>
+        </div>
+        <div class="iot-device-actions">
+          <button class="test-signal" onclick="sendTestIotAlert('${d.token}')">🧪 Test signal</button>
+          <button class="copy-token" onclick="copyIotToken('${d.token}')">🔗 Token</button>
+          <button onclick="deleteIotDevice(${d.id})">🗑</button>
+        </div>
+      </div>
+    `).join("");
+  } catch (e) {
+    console.error("Sensorlarni yuklashda xatolik:", e);
+  }
+}
+
+async function refreshIotSignalsList() {
+  const listEl = document.getElementById("iot-signals-list");
+  try {
+    const res = await fetch(`${API_BASE}/api/iot-signals`);
+    const signals = await res.json();
+
+    if (!signals.length) {
+      listEl.innerHTML = `<div style="color:#64748b;font-size:12.5px;text-align:center;padding:16px;">Hozircha sensor signali yo'q.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = signals.map(s => `
+      <div class="iot-signal-card">
+        🏢🔥 <b>${s.bino_manzili || "noma'lum bino"}</b> — padyezd ${s.padyezd || "-"}, qavat ${s.qavat || "-"}
+        <br>🕒 ${formatTime(s.created_at)}
+      </div>
+    `).join("");
+
+    renderIotMarkers(signals);
+  } catch (e) {
+    console.error("Signallarni yuklashda xatolik:", e);
+  }
+}
+
+function renderIotMarkers(signals) {
+  iotMarkers.forEach(m => map.removeLayer(m));
+  iotMarkers = [];
+
+  signals.forEach(s => {
+    if (s.latitude == null || s.longitude == null) return;
+    const icon = L.divIcon({
+      className: "",
+      html: `<div style="background:var(--red);width:28px;height:28px;border-radius:50%;
+              display:flex;align-items:center;justify-content:center;font-size:15px;
+              border:3px solid white;box-shadow:0 0 10px rgba(200,16,46,0.7);">🏢</div>`,
+      iconSize: [28, 28],
+    });
+    const marker = L.marker([s.latitude, s.longitude], { icon }).addTo(map);
+    marker.bindPopup(`🏢🔥 <b>${s.bino_manzili}</b><br>Padyezd: ${s.padyezd || "-"}, Qavat: ${s.qavat || "-"}<br>🕒 ${formatTime(s.created_at)}`);
+    iotMarkers.push(marker);
+  });
+}
+
+async function sendTestIotAlert(token) {
+  if (!confirm("Test signalini yuborishga ishonchingiz komilmi? Bu dispetcher guruhiga xabar yuboradi.")) return;
+  try {
+    await fetch(`${API_BASE}/api/iot-alert/${token}`, { method: "POST" });
+    alert("✅ Test signal yuborildi!");
+    refreshIotDevicesList();
+    refreshIotSignalsList();
+  } catch (e) {
+    alert("Xatolik: " + e);
+  }
+}
+
+function copyIotToken(token) {
+  const url = `${window.location.origin}/api/iot-alert/${token}`;
+  navigator.clipboard.writeText(url).then(() => {
+    alert("Sensor URL nusxalandi!\n\n" + url + "\n\nBu manzilga qurilma POST so'rov yuborishi kerak (autentifikatsiya shart emas — token o'zi kalit).");
+  }).catch(() => {
+    prompt("URL'ni qo'lda nusxalang:", url);
+  });
+}
+
+async function deleteIotDevice(id) {
+  if (!confirm("Bu sensorni o'chirishga ishonchingiz komilmi?")) return;
+  await fetch(`${API_BASE}/api/iot-devices/${id}`, { method: "DELETE" });
+  refreshIotDevicesList();
+}
+
+// ---------------------------------------------------------------------------
+// TABIIY OFATLAR QATLAMLARI — yong'in hotspotlari, zilzilalar, sel/suv toshqini
+// ---------------------------------------------------------------------------
+
+let disasterMarkers = { fire: [], quake: [], sel: [] };
+
+function toggleDisastersPanel() {
+  const panel = document.getElementById("disasters-panel");
+  panel.style.display = panel.style.display === "block" ? "none" : "block";
+}
+
+function closeDisastersPanel() {
+  document.getElementById("disasters-panel").style.display = "none";
+}
+
+function clearLayer(name) {
+  disasterMarkers[name].forEach(m => map.removeLayer(m));
+  disasterMarkers[name] = [];
+}
+
+async function toggleLayer(name) {
+  const checked = document.getElementById(`layer-${name}`).checked;
+  const statusEl = document.getElementById("disasters-status");
+
+  if (!checked) {
+    clearLayer(name);
+    return;
+  }
+
+  statusEl.textContent = "Yuklanmoqda...";
+
+  if (name === "fire") {
+    try {
+      const res = await fetch(`${API_BASE}/api/hotspots?days=1`);
+      const hotspots = await res.json();
+
+      if (!hotspots.length) {
+        statusEl.textContent = "Ma'lumot yo'q (API kalit sozlanmagan yoki hozircha hotspot aniqlanmagan).";
+      } else {
+        const bounds = [];
+        statusEl.innerHTML = `<b>${hotspots.length} ta issiqlik nuqtasi:</b>`;
+        hotspots.forEach((h, i) => {
+          const icon = L.divIcon({
+            className: "",
+            html: `<div style="background:#e4572e;width:18px;height:18px;border-radius:50%;
+                    opacity:0.85;border:2px solid white;box-shadow:0 0 8px rgba(228,87,46,0.8);"></div>`,
+            iconSize: [18, 18],
+          });
+          const marker = L.marker([h.latitude, h.longitude], { icon }).addTo(map);
+          marker.bindPopup(`🔥 <b>Issiqlik nuqtasi</b><br>Koordinata: ${h.latitude.toFixed(4)}, ${h.longitude.toFixed(4)}<br>Sana: ${h.acq_date} ${h.acq_time}<br>Ishonchlilik: ${h.confidence}`);
+          disasterMarkers.fire.push(marker);
+          bounds.push([h.latitude, h.longitude]);
+          statusEl.innerHTML += `<div class="disaster-item" onclick="map.setView([${h.latitude},${h.longitude}],14)">
+            📍 ${h.latitude.toFixed(3)}, ${h.longitude.toFixed(3)} — ${h.acq_date} ${h.acq_time}
+          </div>`;
+        });
+        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 12 });
+      }
+    } catch (e) {
+      statusEl.textContent = "Yuklashda xatolik.";
+    }
+  }
+
+  if (name === "quake") {
+    try {
+      const res = await fetch(`${API_BASE}/api/earthquakes?days=30&min_magnitude=3.0`);
+      const quakes = await res.json();
+
+      if (!quakes.length) {
+        statusEl.textContent = "So'nggi 30 kunda mintaqada 3.0+ zilzila qayd etilmagan.";
+      } else {
+        const bounds = [];
+        statusEl.innerHTML = `<b>${quakes.length} ta zilzila:</b>`;
+        quakes.forEach(q => {
+          const size = Math.max(14, Math.min(36, q.magnitude * 6));
+          const icon = L.divIcon({
+            className: "",
+            html: `<div style="background:rgba(139,26,26,0.75);width:${size}px;height:${size}px;border-radius:50%;
+                    display:flex;align-items:center;justify-content:center;color:white;font-size:10px;font-weight:800;
+                    border:2px solid white;box-shadow:0 0 6px rgba(0,0,0,0.5);">${q.magnitude?.toFixed(1) ?? ""}</div>`,
+            iconSize: [size, size],
+          });
+          const marker = L.marker([q.latitude, q.longitude], { icon }).addTo(map);
+          const vaqt = q.time ? formatTime(q.time) : "";
+          marker.bindPopup(`🌍 <b>Zilzila M${q.magnitude}</b><br>${q.place || ""}<br>Koordinata: ${q.latitude.toFixed(4)}, ${q.longitude.toFixed(4)}<br>Chuqurlik: ${q.depth_km} km<br>${vaqt}`);
+          disasterMarkers.quake.push(marker);
+          bounds.push([q.latitude, q.longitude]);
+          statusEl.innerHTML += `<div class="disaster-item" onclick="map.setView([${q.latitude},${q.longitude}],9)">
+            🌍 M${q.magnitude} — ${q.place || (q.latitude.toFixed(2)+', '+q.longitude.toFixed(2))} — ${vaqt}
+          </div>`;
+        });
+        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 10 });
+      }
+    } catch (e) {
+      statusEl.textContent = "Yuklashda xatolik.";
+    }
+  }
+
+  if (name === "sel") {
+    try {
+      const res = await fetch(`${API_BASE}/api/voqealar?limit=100`);
+      const voqealar = await res.json();
+      const relevant = voqealar.filter(v => ["sel", "suv_toshqini"].includes(v.tur) && v.latitude && v.longitude);
+
+      if (!relevant.length) {
+        statusEl.textContent = "Xodimlardan sel/suv toshqini xabari yo'q.";
+      } else {
+        const bounds = [];
+        statusEl.innerHTML = `<b>${relevant.length} ta xodim xabari:</b>`;
+        relevant.forEach(v => {
+          const emoji = v.tur === "sel" ? "🌊" : "💧";
+          const icon = L.divIcon({
+            className: "",
+            html: `<div style="background:#3a6ea5;width:24px;height:24px;border-radius:50%;
+                    display:flex;align-items:center;justify-content:center;font-size:13px;
+                    border:2px solid white;box-shadow:0 0 6px rgba(0,0,0,0.4);">${emoji}</div>`,
+            iconSize: [24, 24],
+          });
+        const marker = L.marker([v.latitude, v.longitude], { icon }).addTo(map);
+        marker.bindPopup(`${emoji} <b>${v.tur === 'sel' ? 'Sel' : "Suv toshqini"}</b><br>${v.tavsif || ""}<br>👤 ${v.xodim_fio || ""}<br>Koordinata: ${v.latitude.toFixed(4)}, ${v.longitude.toFixed(4)}<br>🕒 ${formatTime(v.created_at)}`);
+        disasterMarkers.sel.push(marker);
+        bounds.push([v.latitude, v.longitude]);
+        statusEl.innerHTML += `<div class="disaster-item" onclick="map.setView([${v.latitude},${v.longitude}],14)">
+          ${emoji} ${v.tavsif ? v.tavsif.slice(0,30) : (v.tur === 'sel' ? 'Sel' : 'Suv toshqini')} — ${formatTime(v.created_at)}
+        </div>`;
+      });
+        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 13 });
+      }
+    } catch (e) {
+      statusEl.textContent = "Yuklashda xatolik.";
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// SIGNALLAR
+// ---------------------------------------------------------------------------
+
+async function fetchSignals() {
+  try {
+    const res = await fetch(`${API_BASE}/api/signals?limit=100`);
+    const data = await res.json();
+    renderAll(data);
+    document.getElementById("last-update").textContent =
+      "yangilandi: " + new Date().toLocaleTimeString("uz-UZ");
+  } catch (e) {
+    document.getElementById("last-update").textContent = "ulanish xatosi";
+    console.error(e);
+  }
+}
+
+function renderAll(signals) {
+  const listEl = document.getElementById("signal-list");
+  const emptyEl = document.getElementById("empty-state");
+  listEl.innerHTML = "";
+
+  if (!signals.length) {
+    emptyEl.style.display = "block";
+  } else {
+    emptyEl.style.display = "none";
+  }
+
+  // Eski markerlarni tozalaymiz, qayta chizamiz (kichik hajmda bu yetarli)
+  Object.values(markers).forEach(m => map.removeLayer(m));
+  markers = {};
+
+  signals.forEach(sig => {
+    const meta = statusMeta(sig.status);
+
+    // --- Sidebar kartochka ---
+    const card = document.createElement("div");
+    card.className = "signal-card" + (sig.id === selectedId ? " active" : "");
+    card.innerHTML = `
+      <div class="signal-top">
+        <span class="signal-id">№${sig.id}</span>
+        <span class="badge ${meta.cls}">${meta.label}</span>
+      </div>
+      <div class="signal-phone">📞 ${sig.phone || "noma'lum"}</div>
+      <div class="signal-address">📍 ${sig.address || "manzil aniqlanmagan"}</div>
+      <div class="signal-time">🕒 ${formatTime(sig.created_at)}</div>
+      <div class="actions">
+        <button data-id="${sig.id}" data-status="qabul qilindi">Qabul qilish</button>
+        <button data-id="${sig.id}" data-status="yo'lda">Yo'lda</button>
+        <button data-id="${sig.id}" data-status="yakunlandi">Yakunlash</button>
+        <button data-id="${sig.id}" data-status="bekor qilindi">Bekor qilish</button>
+      </div>
+      <div class="actions" style="margin-top:6px;">
+        <button onclick="showAssignDriver(${sig.id})" style="background:var(--navy-light);color:white;border:none;">
+          🚒 Mashina biriktirish
+        </button>
+      </div>
+    `;
+    card.addEventListener("click", (e) => {
+      if (e.target.tagName === "BUTTON") return; // tugma bosilganda faqat status o'zgaradi
+      selectedId = sig.id;
+      map.setView([sig.latitude, sig.longitude], 16);
+      markers[sig.id].openPopup();
+      showNearestHydrants(sig);
+      renderAll(signals); // active holatni yangilash
+    });
+    card.querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click", () => updateStatus(btn.dataset.id, btn.dataset.status));
+    });
+    listEl.appendChild(card);
+
+    // --- Xarita markeri ---
+    if (sig.latitude && sig.longitude) {
+      const icon = L.divIcon({
+        className: "",
+        html: `<div style="background:${meta.color};width:16px;height:16px;border-radius:50%;border:2px solid white;box-shadow:0 0 4px rgba(0,0,0,0.4);"></div>`,
+        iconSize: [16, 16],
+      });
+      const marker = L.marker([sig.latitude, sig.longitude], { icon }).addTo(map);
+      marker.bindPopup(`
+        <b>№${sig.id} — ${meta.label}</b><br>
+        📞 ${sig.phone || "noma'lum"}<br>
+        📍 ${sig.address || "-"}<br>
+        🕒 ${formatTime(sig.created_at)}
+      `);
+      markers[sig.id] = marker;
+    }
+  });
+}
+
+async function updateStatus(id, status) {
+  try {
+    await fetch(`${API_BASE}/api/signals/${id}/status`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    fetchSignals();
+  } catch (e) {
+    alert("Holatni yangilashda xatolik: " + e);
+  }
+}
+
+async function doLogout() {
+  if (!confirm("Tizimdan chiqishga ishonchingiz komilmi?")) return;
+  await fetch("/logout", { method: "POST" });
+  window.location.href = "/login.html";
+}
+
+// ---------------------------------------------------------------------------
+// BOSHQARUV MARKAZI — barcha bo'limlarni bitta tartibli menyuga yig'adi
+// ---------------------------------------------------------------------------
+
+document.getElementById("control-center-btn").addEventListener("click", () => {
+  document.getElementById("control-center-overlay").style.display = "flex";
+});
+
+document.getElementById("control-center-overlay").addEventListener("click", (e) => {
+  if (e.target.id === "control-center-overlay") closeControlCenter();
+});
+
+function closeControlCenter() {
+  document.getElementById("control-center-overlay").style.display = "none";
+}
+
+function openFromControlCenter(name) {
+  closeControlCenter();
+  const openers = {
+    "disasters": toggleDisastersPanel,
+    "iot": openIotModal,
+    "broadcast": openBroadcastModal,
+    "tasks": openTasksModal,
+    "vehicles": openVehiclesModal,
+    "xodim-pending": openXodimPendingPanel,
+    "pending": openPendingPanel,
+  };
+  const fn = openers[name];
+  if (fn) fn();
+}
+
+function updateCcBadge(elementId, count) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  el.textContent = count;
+  el.style.display = count > 0 ? "inline-block" : "none";
+
+  // Ikkala badge yig'indisini asosiy "Boshqaruv" tugmasida ham ko'rsatamiz
+  const xodimCount = parseInt(document.getElementById("cc-badge-xodim").textContent) || 0;
+  const pendingCount = parseInt(document.getElementById("cc-badge-pending").textContent) || 0;
+  const total = xodimCount + pendingCount;
+  const mainBadge = document.getElementById("control-center-count");
+  mainBadge.textContent = total;
+  mainBadge.style.display = total > 0 ? "inline-block" : "none";
+}
+
+fetchSignals();
+fetchHydrants();
+fetchPendingHydrants();
+fetchPendingXodimlar();
+fetchDrivers();
+refreshIotSignalsList();
+setInterval(refreshIotSignalsList, POLL_INTERVAL_MS);
+setInterval(fetchSignals, POLL_INTERVAL_MS);
+setInterval(fetchPendingHydrants, POLL_INTERVAL_MS);
+setInterval(fetchPendingXodimlar, POLL_INTERVAL_MS);
+setInterval(fetchDrivers, POLL_INTERVAL_MS);
+</script>
+
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FVV Dispetcher Paneli — Kirish</title>
+<style>
+  :root {
+    --navy: #0a1f44;
+    --navy-dark: #061431;
+    --navy-light: #14315e;
+    --gold: #d4af17;
+    --gold-light: #f0d868;
+    --red: #c8102e;
+    --sand: #f7f3ec;
+    --slate: #64748b;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: -apple-system, "Segoe UI", Arial, sans-serif;
+    background: linear-gradient(160deg, var(--navy-dark) 0%, var(--navy) 55%, var(--navy-light) 100%);
+  }
+  .wrap {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .login-card {
+    width: 100%; max-width: 360px;
+    background: white; border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    padding: 32px 28px;
+    text-align: center;
+  }
+  .logo-ring {
+    width: 72px; height: 72px; border-radius: 50%;
+    margin: 0 auto 16px auto; background: white;
+    box-shadow: 0 0 0 3px var(--gold), 0 0 20px rgba(212,175,23,0.4);
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .logo-ring img { width: 100%; height: 100%; object-fit: cover; }
+  h1 { font-size: 16px; color: var(--navy); margin: 0 0 4px 0; }
+  .subtitle { font-size: 12px; color: var(--slate); margin-bottom: 24px; }
+  input {
+    width: 100%; padding: 12px 14px; border: 1px solid #ddd; border-radius: 10px;
+    font-size: 14px; margin-bottom: 12px; font-family: inherit;
+  }
+  input:focus { outline: none; border-color: var(--gold); }
+  button {
+    width: 100%; padding: 13px; border: none; border-radius: 10px;
+    background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 100%);
+    color: white; font-size: 14.5px; font-weight: 700; cursor: pointer;
+    margin-top: 6px; transition: transform 0.12s;
+  }
+  button:active { transform: scale(0.98); }
+  .error-box {
+    background: #fdeeee; color: var(--red); border: 1px solid #f3c3c3;
+    border-radius: 8px; padding: 10px 12px; font-size: 12.5px; margin-bottom: 14px;
+    display: none; text-align: left;
+  }
+  .error-box.show { display: block; }
+  footer { margin-top: 20px; font-size: 10.5px; color: #b0b8c4; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="login-card">
+    <div class="logo-ring"><img src="/assets/logo.jpg" alt="FVV"></div>
+    <h1>FVV Dispetcher Paneli</h1>
+    <div class="subtitle">Kirish uchun login va parolni kiriting</div>
+
+    <div class="error-box" id="error-box"></div>
+
+    <form id="login-form">
+      <input type="text" id="username" placeholder="Login" autocomplete="username" required>
+      <input type="password" id="password" placeholder="Parol" autocomplete="current-password" required>
+      <button type="submit">🔒 Kirish</button>
+    </form>
+  </div>
+</div>
+
+<footer style="text-align:center;">Favqulodda Vaziyatlar Vazirligi — Surxondaryo</footer>
+
+<script>
+document.getElementById("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const username = document.getElementById("username").value;
+  const password = document.getElementById("password").value;
+  const errorBox = document.getElementById("error-box");
+
+  try {
+    const res = await fetch("/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    if (res.ok) {
+      window.location.href = "/";
+    } else {
+      const data = await res.json();
+      errorBox.textContent = data.detail || "Login yoki parol noto'g'ri.";
+      errorBox.classList.add("show");
+    }
+  } catch (err) {
+    errorBox.textContent = "Serverga ulanishda xatolik.";
+    errorBox.classList.add("show");
+  }
+});
+</script>
+
+</body>
+</html>

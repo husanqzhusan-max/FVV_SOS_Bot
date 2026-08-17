@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>FVV — Jonli kuzatuv</title>
+<style>
+  :root {
+    --navy: #0a1f44;
+    --navy-dark: #061431;
+    --navy-light: #14315e;
+    --gold: #d4af17;
+    --gold-light: #f0d868;
+    --red: #c8102e;
+    --green: #2e7d5b;
+    --sand: #f7f3ec;
+    --slate: #64748b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: -apple-system, "Segoe UI", Arial, sans-serif;
+    background: linear-gradient(160deg, var(--navy-dark) 0%, var(--navy) 55%, var(--navy-light) 100%);
+    color: white;
+    overflow-x: hidden;
+  }
+  .wrap {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 20px;
+    text-align: center;
+  }
+  .logo-ring {
+    width: 84px; height: 84px; border-radius: 50%;
+    background: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 40px;
+    box-shadow: 0 0 0 3px var(--gold), 0 0 24px rgba(212,175,23,0.5);
+    margin-bottom: 18px;
+  }
+  h1 { font-size: 15px; letter-spacing: 1px; margin: 0 0 4px 0; color: var(--gold-light); text-transform: uppercase; }
+  .driver-name { font-size: 22px; font-weight: 800; margin: 4px 0 2px 0; }
+  .driver-plate {
+    display: inline-block; background: rgba(255,255,255,0.12); padding: 4px 14px;
+    border-radius: 20px; font-size: 14px; font-weight: 700; letter-spacing: 1px;
+    margin-bottom: 28px; border: 1px solid rgba(255,255,255,0.2);
+  }
+
+  .status-card {
+    width: 100%; max-width: 360px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 28px 20px;
+    backdrop-filter: blur(6px);
+  }
+
+  .pulse-wrap { position: relative; width: 120px; height: 120px; margin: 0 auto 20px auto; }
+  .pulse-ring {
+    position: absolute; inset: 0; border-radius: 50%;
+    border: 3px solid var(--green);
+    animation: pulse 2s ease-out infinite;
+    opacity: 0;
+  }
+  .pulse-ring.active { opacity: 1; }
+  .pulse-core {
+    position: absolute; inset: 30px; border-radius: 50%;
+    background: radial-gradient(circle, var(--green) 0%, #1f5940 100%);
+    display: flex; align-items: center; justify-content: center; font-size: 32px;
+    box-shadow: 0 0 20px rgba(46,125,91,0.6);
+  }
+  .pulse-core.inactive { background: radial-gradient(circle, #5c6b73 0%, #3a444c 100%); box-shadow: none; }
+  @keyframes pulse {
+    0% { transform: scale(0.8); opacity: 0.8; }
+    100% { transform: scale(1.6); opacity: 0; }
+  }
+
+  #status-text { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  #status-sub { font-size: 12.5px; color: rgba(255,255,255,0.6); margin-bottom: 22px; min-height: 16px; }
+
+  button.main-btn {
+    width: 100%; padding: 16px; border: none; border-radius: 14px;
+    font-size: 16px; font-weight: 800; letter-spacing: 0.3px; cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  button.main-btn:active { transform: scale(0.97); }
+  .btn-start {
+    background: linear-gradient(135deg, var(--green) 0%, #1f5940 100%);
+    color: white; box-shadow: 0 4px 14px rgba(46,125,91,0.4);
+  }
+  .btn-stop {
+    background: linear-gradient(135deg, var(--red) 0%, #8f0c20 100%);
+    color: white; box-shadow: 0 4px 14px rgba(200,16,46,0.4);
+  }
+
+  .coords {
+    margin-top: 18px; font-size: 11.5px; color: rgba(255,255,255,0.45);
+    font-family: "SF Mono", Consolas, monospace;
+  }
+
+  .error-box {
+    margin-top: 16px; padding: 12px 14px; background: rgba(200,16,46,0.15);
+    border: 1px solid rgba(200,16,46,0.4); border-radius: 10px; font-size: 12.5px;
+    color: #ffb3c0; display: none; text-align: left; line-height: 1.5;
+  }
+
+  footer { margin-top: 28px; font-size: 11px; color: rgba(255,255,255,0.35); }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="logo-ring">🚒</div>
+  <h1>FVV — Yordam mashinasi</h1>
+  <div class="driver-name" id="driver-name">Yuklanmoqda...</div>
+  <div class="driver-plate" id="driver-plate">—</div>
+
+  <div class="status-card">
+    <div class="pulse-wrap">
+      <div class="pulse-ring" id="pulse-ring"></div>
+      <div class="pulse-core inactive" id="pulse-core">📍</div>
+    </div>
+    <div id="status-text">Kuzatuv o'chiq</div>
+    <div id="status-sub">Boshlash uchun pastdagi tugmani bosing</div>
+
+    <button class="main-btn btn-start" id="toggle-btn" onclick="toggleTracking()">
+      ▶️ Kuzatuvni boshlash
+    </button>
+
+    <div class="coords" id="coords"></div>
+    <div class="error-box" id="error-box"></div>
+  </div>
+
+  <footer>Bu sahifa Telegram'dan mustaqil ishlaydi — internet aloqasi yetarli.</footer>
+</div>
+
+<script>
+const params = new URLSearchParams(window.location.search);
+const token = params.get("token");
+
+const API_BASE = "";
+let watchId = null;
+let tracking = false;
+
+const els = {
+  name: document.getElementById("driver-name"),
+  plate: document.getElementById("driver-plate"),
+  statusText: document.getElementById("status-text"),
+  statusSub: document.getElementById("status-sub"),
+  btn: document.getElementById("toggle-btn"),
+  pulseRing: document.getElementById("pulse-ring"),
+  pulseCore: document.getElementById("pulse-core"),
+  coords: document.getElementById("coords"),
+  errorBox: document.getElementById("error-box"),
+};
+
+function showError(msg) {
+  els.errorBox.textContent = msg;
+  els.errorBox.style.display = "block";
+}
+
+async function loadDriverInfo() {
+  if (!token) {
+    els.name.textContent = "Havola noto'g'ri";
+    showError("URL manzilida 'token' parametri topilmadi. Dispetcherdan to'g'ri havolani so'rang.");
+    els.btn.disabled = true;
+    els.btn.style.opacity = 0.4;
+    return;
+  }
+  try {
+    const res = await fetch(`${API_BASE}/api/track/${token}/info`);
+    if (!res.ok) throw new Error("not found");
+    const data = await res.json();
+    els.name.textContent = data.fio;
+    els.plate.textContent = `${data.mashina_raqami}${data.tuman ? " • " + data.tuman : ""}`;
+  } catch (e) {
+    els.name.textContent = "Havola topilmadi";
+    showError("Bu havola noto'g'ri yoki eskirgan. Dispetcherlik shtabiga murojaat qiling.");
+    els.btn.disabled = true;
+    els.btn.style.opacity = 0.4;
+  }
+}
+
+function toggleTracking() {
+  if (tracking) {
+    stopTracking();
+  } else {
+    startTracking();
+  }
+}
+
+function startTracking() {
+  if (!navigator.geolocation) {
+    showError("Brauzeringiz joylashuvni aniqlashni qo'llab-quvvatlamaydi.");
+    return;
+  }
+
+  watchId = navigator.geolocation.watchPosition(
+    onPosition,
+    onPositionError,
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+  );
+
+  tracking = true;
+  els.statusText.textContent = "Kuzatuv YOQILGAN";
+  els.statusSub.textContent = "Joylashuvingiz jonli uzatilmoqda";
+  els.pulseRing.classList.add("active");
+  els.pulseCore.classList.remove("inactive");
+  els.btn.textContent = "⏹ Kuzatuvni to'xtatish";
+  els.btn.classList.remove("btn-start");
+  els.btn.classList.add("btn-stop");
+  els.errorBox.style.display = "none";
+}
+
+function stopTracking() {
+  if (watchId !== null) {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+  }
+  tracking = false;
+  els.statusText.textContent = "Kuzatuv o'chiq";
+  els.statusSub.textContent = "Boshlash uchun pastdagi tugmani bosing";
+  els.pulseRing.classList.remove("active");
+  els.pulseCore.classList.add("inactive");
+  els.btn.textContent = "▶️ Kuzatuvni boshlash";
+  els.btn.classList.remove("btn-stop");
+  els.btn.classList.add("btn-start");
+}
+
+async function onPosition(pos) {
+  const { latitude, longitude } = pos.coords;
+  els.coords.textContent = `${latitude.toFixed(5)}, ${longitude.toFixed(5)} — ${new Date().toLocaleTimeString("uz-UZ")}`;
+
+  try {
+    await fetch(`${API_BASE}/api/track/${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ latitude, longitude }),
+    });
+  } catch (e) {
+    showError("Serverga ulanishda vaqtincha muammo. Qayta urinilmoqda...");
+  }
+}
+
+function onPositionError(err) {
+  showError("Joylashuvni aniqlab bo'lmadi: " + err.message + ". Brauzer sozlamalarida joylashuvga ruxsat berilganini tekshiring.");
+}
+
+loadDriverInfo();
+
+// Sahifa yopilsa/foydalanuvchi chiqib ketsa ham watchPosition davom etadi
+// (brauzer ochiq turgan ekan), lekin ehtiyot chorasi sifatida sahifa qayta
+// ko'ringanda holatni tekshiramiz.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && tracking && watchId === null) {
+    startTracking();
+  }
+});
+</script>
+
+</body>
+</html>
